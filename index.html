@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가위바위보 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 커스텀 CSS 및 폰트 설정 */
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #f0f0f0;
+        }
+
+        .game-container {
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .choice-button {
+            width: 100%;
+            padding: 20px 10px;
+            font-size: 3rem;
+            border-radius: 15px;
+            transition: all 0.1s ease-in-out;
+            border: 4px solid;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .choice-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .choice-button:active {
+            transform: translateY(1px);
+        }
+
+        /* 각 버튼별 고유 스타일 */
+        #rock-btn { background-color: #ff9999; border-color: #ff5555; }
+        #scissors-btn { background-color: #99ff99; border-color: #55ff55; }
+        #paper-btn { background-color: #9999ff; border-color: #5555ff; }
+
+        /* 선택된 버튼에 애니메이션 추가 */
+        .selected {
+            animation: bounce 0.3s ease-in-out;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .choice-display {
+            min-height: 120px;
+            border-radius: 10px;
+            transition: background-color 0.5s;
+        }
+
+        .result-win { background-color: #d1fae5; }
+        .result-lose { background-color: #fee2e2; }
+        .result-tie { background-color: #fffbeb; }
+
+        .choice-item {
+            font-size: 4rem;
+        }
+
+        @media (max-width: 480px) {
+            .choice-button {
+                font-size: 2.5rem;
+                padding: 15px 5px;
+            }
+            .choice-item {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-start justify-center p-4 min-h-screen">
+
+    <div class="game-container w-full">
+        <h1 class="text-3xl text-center font-bold mb-6 text-gray-800">가위바위보 게임</h1>
+        
+        <!-- 점수판 -->
+        <div class="flex justify-around items-center bg-gray-800 text-white rounded-lg p-4 mb-8 shadow-lg">
+            <div class="text-center">
+                <p class="text-lg font-medium">나 (User)</p>
+                <p id="user-score" class="text-4xl font-extrabold text-yellow-300">0</p>
+            </div>
+            <div class="text-center">
+                <p class="text-lg font-medium">컴퓨터 (Com)</p>
+                <p id="computer-score" class="text-4xl font-extrabold text-yellow-300">0</p>
+            </div>
+        </div>
+
+        <!-- 선택 버튼 -->
+        <div class="grid grid-cols-3 gap-4 mb-10">
+            <button id="scissors-btn" class="choice-button" onclick="playGame('가위')">
+                <span>✌️</span>
+                <span class="text-lg font-bold">가위</span>
+            </button>
+            <button id="rock-btn" class="choice-button" onclick="playGame('바위')">
+                <span>✊</span>
+                <span class="text-lg font-bold">바위</span>
+            </button>
+            <button id="paper-btn" class="choice-button" onclick="playGame('보')">
+                <span>✋</span>
+                <span class="text-lg font-bold">보</span>
+            </button>
+        </div>
+
+        <!-- 결과 및 선택 표시 -->
+        <div id="result-display" class="choice-display flex flex-col items-center justify-center p-4 border-2 border-gray-300 text-gray-800">
+            <p id="result-message" class="text-2xl font-bold mb-3">손을 내밀어 시작하세요!</p>
+            <div class="flex justify-center items-center gap-8">
+                <div class="text-center">
+                    <p class="text-sm font-semibold mb-1">나의 선택</p>
+                    <span id="user-choice-icon" class="choice-item">?</span>
+                </div>
+                <div class="text-center">
+                    <p class="text-sm font-semibold mb-1">컴퓨터의 선택</p>
+                    <span id="computer-choice-icon" class="choice-item">?</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 게임 리셋 버튼 -->
+        <div class="mt-8 text-center">
+            <button onclick="resetGame()" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-full shadow-md transition duration-150">
+                점수 리셋
+            </button>
+        </div>
+
+    </div>
+
+<script>
+    // --- DOM 요소 및 게임 상태 변수 ---
+    const userScoreElement = document.getElementById('user-score');
+    const computerScoreElement = document.getElementById('computer-score');
+    const resultMessageElement = document.getElementById('result-message');
+    const userChoiceIconElement = document.getElementById('user-choice-icon');
+    const computerChoiceIconElement = document.getElementById('computer-choice-icon');
+    const resultDisplayElement = document.getElementById('result-display');
+    const choiceButtons = document.querySelectorAll('.choice-button');
+
+    let userScore = 0;
+    let computerScore = 0;
+
+    // 가위바위보 아이콘 매핑
+    const choiceIcons = {
+        '가위': '✌️',
+        '바위': '✊',
+        '보': '✋'
+    };
+    
+    // --- 게임 로직 함수 ---
+
+    /**
+     * 컴퓨터의 선택(가위, 바위, 보 중 하나)을 무작위로 생성합니다.
+     * @returns {string} 컴퓨터의 선택
+     */
+    const getComputerChoice = () => {
+        const choices = ['가위', '바위', '보'];
+        const randomIndex = Math.floor(Math.random() * choices.length);
+        return choices[randomIndex];
+    };
+
+    /**
+     * 승패를 결정하고 점수를 업데이트합니다.
+     * @param {string} userChoice 사용자의 선택
+     * @param {string} computerChoice 컴퓨터의 선택
+     * @returns {string} 결과 메시지
+     */
+    const determineWinner = (userChoice, computerChoice) => {
+        if (userChoice === computerChoice) {
+            return '비겼습니다!';
+        }
+
+        if (
+            (userChoice === '가위' && computerChoice === '보') ||
+            (userChoice === '바위' && computerChoice === '가위') ||
+            (userChoice === '보' && computerChoice === '바위')
+        ) {
+            userScore++;
+            return '🎉 이겼습니다!';
+        } else {
+            computerScore++;
+            return '😭 졌습니다!';
+        }
+    };
+
+    /**
+     * 게임의 한 라운드를 플레이하고 UI를 업데이트합니다.
+     * @param {string} userChoice 사용자의 선택
+     */
+    const playGame = (userChoice) => {
+        // 버튼 애니메이션 효과
+        animateChoice(userChoice);
+
+        const computerChoice = getComputerChoice();
+        const resultMessage = determineWinner(userChoice, computerChoice);
+
+        // UI 업데이트
+        userChoiceIconElement.textContent = choiceIcons[userChoice];
+        computerChoiceIconElement.textContent = choiceIcons[computerChoice];
+        resultMessageElement.textContent = resultMessage;
+        
+        updateScoreDisplay();
+        updateResultStyle(resultMessage);
+    };
+
+    /**
+     * 선택 시 애니메이션 효과를 보여줍니다.
+     * @param {string} userChoice 사용자의 선택
+     */
+    const animateChoice = (userChoice) => {
+        // 기존 애니메이션 클래스 제거
+        choiceButtons.forEach(btn => btn.classList.remove('selected'));
+
+        // 현재 선택한 버튼에 애니메이션 클래스 추가
+        const btnId = `${userChoice === '가위' ? 'scissors' : userChoice === '바위' ? 'rock' : 'paper'}-btn`;
+        const currentButton = document.getElementById(btnId);
+        if (currentButton) {
+            currentButton.classList.add('selected');
+        }
+    }
+
+    /**
+     * 점수판을 업데이트합니다.
+     */
+    const updateScoreDisplay = () => {
+        userScoreElement.textContent = userScore;
+        computerScoreElement.textContent = computerScore;
+    };
+
+    /**
+     * 결과에 따라 배경 스타일을 변경합니다.
+     * @param {string} message 결과 메시지
+     */
+    const updateResultStyle = (message) => {
+        resultDisplayElement.classList.remove('result-win', 'result-lose', 'result-tie');
+        
+        if (message.includes('이겼습니다')) {
+            resultDisplayElement.classList.add('result-win');
+        } else if (message.includes('졌습니다')) {
+            resultDisplayElement.classList.add('result-lose');
+        } else {
+            resultDisplayElement.classList.add('result-tie');
+        }
+    };
+
+    /**
+     * 점수 및 게임 상태를 초기화합니다.
+     */
+    const resetGame = () => {
+        userScore = 0;
+        computerScore = 0;
+        updateScoreDisplay();
+        
+        resultMessageElement.textContent = '게임을 다시 시작합니다!';
+        userChoiceIconElement.textContent = '?';
+        computerChoiceIconElement.textContent = '?';
+        
+        resultDisplayElement.classList.remove('result-win', 'result-lose', 'result-tie');
+        choiceButtons.forEach(btn => btn.classList.remove('selected'));
+    };
+    
+</script>
+</body>
+</html>
